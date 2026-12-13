@@ -1773,7 +1773,7 @@ const PROGRAM_FUERZA = {
               {name:"Remo a una mano con mancuerna (apoyo en banco)", vid:ytSearch("remo a una mano con mancuerna tecnica")},
               {name:"Remo en punta (T-bar) con apoyo", vid:ytSearch("remo t-bar apoyo pecho tecnica")}
             ]},
-          {id:"facepull", name:"Facepull en polea", scheme:"3 × 15", rest:60, sets:3, key:true, note:"CLAVE para el serrato y deltoides posterior. No saltarse nunca.", vid:VID.facepull,
+          {id:"facepull", name:"Facepull en polea", scheme:"3 × 15", rest:60, sets:3, key:true, note:"CLAVE para la salud del hombro: deltoides posterior, trapecio medio e inferior y manguito rotador, lo que compensa tanto empuje. Codos altos, tira hacia la cara y separa las manos al final. No saltarse nunca.", vid:VID.facepull,
             alts:[
               {name:"Pájaros / reverse pec deck (deltoides posterior)", vid:ytSearch("reverse pec deck pajaros maquina tecnica")},
               {name:"Y-T-W en banco inclinado con mancuernas ligeras", vid:ytSearch("YTW banco inclinado mancuernas tecnica")}
@@ -1818,7 +1818,7 @@ const PROGRAM_FUERZA = {
               {name:"Remo con dos mancuernas inclinado (bisagra de cadera)", vid:ytSearch("remo con dos mancuernas inclinado tecnica")},
               {name:"Remo invertido bajo una mesa firme", vid:ytSearch("remo invertido bajo mesa tecnica casa")}
             ]},
-          {id:"casa_facepull", name:"Face pull con banda", scheme:"3 × 15", rest:60, sets:3, key:true, note:"CLAVE para el serrato. Banda a la altura de la cara, codos altos. No saltarse nunca.", vid:ytSearch("face pull con banda elastica tecnica"),
+          {id:"casa_facepull", name:"Face pull con banda", scheme:"3 × 15", rest:60, sets:3, key:true, note:"CLAVE para la salud del hombro: deltoides posterior, trapecio y manguito rotador. Banda a la altura de la cara, codos altos, separa las manos al final. No saltarse nunca.", vid:ytSearch("face pull con banda elastica tecnica"),
             alts:[
               {name:"Pájaros (reverse fly) con mancuernas ligeras", vid:ytSearch("pajaros reverse fly mancuernas tecnica")},
               {name:"Y-T-W tumbado boca abajo", vid:ytSearch("ejercicio YTW tumbado escapula tecnica")}
@@ -1860,7 +1860,7 @@ const PROGRAM_FUERZA = {
               {name:"Remo con mochila a dos manos, inclinado (bisagra de cadera)", vid:ytSearch("remo inclinado con mochila tecnica")},
               {name:"Remo invertido con sábana en la puerta", vid:ytSearch("remo invertido con sabana puerta tecnica")}
             ]},
-          {id:"hotel_ytw", name:"Y-T-W tumbado boca abajo (escápula)", scheme:"3 × 10 cada letra", rest:60, sets:3, key:true, note:"CLAVE para el serrato/escápula: sustituye al face pull. Despega brazos del suelo juntando escápulas.", vid:ytSearch("ejercicio YTW tumbado escapula tecnica"),
+          {id:"hotel_ytw", name:"Y-T-W tumbado boca abajo (escápula)", scheme:"3 × 10 cada letra", rest:60, sets:3, key:true, note:"CLAVE para la escápula (trapecio medio e inferior y deltoides posterior): sustituye al face pull. Despega brazos del suelo juntando escápulas.", vid:ytSearch("ejercicio YTW tumbado escapula tecnica"),
             alts:[
               {name:"Pájaros (reverse fly) con mochila/botellas, inclinado", vid:ytSearch("pajaros reverse fly inclinado casa tecnica")},
               {name:"Face pull con banda (si la llevas)", vid:ytSearch("face pull con banda elastica tecnica")},
@@ -5615,7 +5615,7 @@ if(UI.liveNow){
   Object.keys(UI.liveNow).forEach(k=>{ if(!k.startsWith(t+"|")){ delete UI.liveNow[k]; changed=true; } });
   if(changed) saveJSON(LS_UI, UI);
 }
-const APP_VERSION = "2026.12.13-4 · BIELA";
+const APP_VERSION = "2026.12.13-5 · BIELA";
 // Pide a iOS/Android que no borre los datos de la app por falta de espacio (si lo soporta)
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
 const verEl=document.getElementById("appVer"); if(verEl) verEl.textContent=APP_VERSION;
