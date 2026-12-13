@@ -2295,8 +2295,18 @@ function isEmptyEntry(e){
 // IMPORTANTE: NO llamar durante la edición: borraría entradas cuyas casillas están "en vivo"
 // (los inputs quedarían apuntando a objetos huérfanos y se perderían los datos). Solo al arrancar.
 function pruneEmptyEntries(){
-  Object.keys(LOG).forEach(k=>{ if(isEmptyEntry(LOG[k])) delete LOG[k]; });
+  const old = Date.now() - TOMBSTONE_DAYS*86400000;
+  Object.keys(LOG).forEach(k=>{
+    const e=LOG[k];
+    if(isEmptyEntry(e) && !(isTombstone(e) && e.up>old)) delete LOG[k];
+  });
 }
+/* Borrado que viaja entre dispositivos: una entrada VACÍA pero con fecha de edición (up) es
+   la huella de algo que el usuario borró a propósito. Se sube a la nube y, al fusionar, gana
+   a la versión antigua con datos (antes lo borrado "resucitaba" en la siguiente sincronización).
+   Las vacías sin fecha son las que crea el render al navegar y no se guardan. */
+const TOMBSTONE_DAYS = 180;
+function isTombstone(e){ return !!(isEmptyEntry(e) && +e.up>0); }
 function persistLocal(){ saveJSON(LS_LOG, LOG); saveJSON(LS_BACKUP, LOG); }
 function persist(){ persistLocal(); scheduleCloudSync(); }
 
@@ -2332,6 +2342,7 @@ function mergeLogs(base, incoming){
     if(!cur){ out[k]=inc; return; }
     const win = entryNewer(cur, inc) ? inc : cur;
     const lose = win===inc ? cur : inc;
+    if(isTombstone(win)){ out[k]=win; return; }   // borrado a propósito: no rescatar nota del perdedor
     out[k] = { ...win,
       note: win.note || (lose && lose.note) || "",
       molestia: !!(win.molestia || (lose && lose.molestia)) };
@@ -4581,7 +4592,9 @@ function renderSummary(){
   document.getElementById("btnClear").onclick=()=>{
     if(confirm(`¿Borrar los registros de ${LOCATIONS[LOCATION].label} de la semana ${WEEK}? Esto no se puede deshacer.`)){
       const prefix = WEEK+"|"+LOCATION+"|";
-      Object.keys(LOG).forEach(k=>{ if(k.startsWith(prefix)) delete LOG[k]; });
+      // No se quitan las claves: se dejan como huella de borrado para que otros dispositivos lo respeten
+      const now=Date.now();
+      Object.keys(LOG).forEach(k=>{ if(k.startsWith(prefix)) LOG[k]={ sets:[], note:"", molestia:false, metodo:"", up:now }; });
       markCloudReplace();  // que la nube no "resucite" lo borrado
       persist(); toast(LOCATIONS[LOCATION].label+" · semana "+WEEK+" borrada"); render();
     }
@@ -4913,7 +4926,7 @@ function ghHeaders(token){
 function cloudPayload(){
   // Sin entradas vacías (las que crea el render al navegar): copias y nube limpias
   const log={};
-  Object.keys(LOG).forEach(k=>{ if(!isEmptyEntry(LOG[k])) log[k]=LOG[k]; });
+  Object.keys(LOG).forEach(k=>{ if(!isEmptyEntry(LOG[k]) || isTombstone(LOG[k])) log[k]=LOG[k]; });
   return JSON.stringify({ v:2, week:WEEK, log, dates:TRAINED, plan:PLAN, diary:DIARY, mood:MOOD, medit:MEDIT, body:BODY, weights:WEIGHTS, checkin:CHECKIN, measures:MEASURES, habits:HABITS, profile:PROFILE, profileUp:profileUp(), savedAt:new Date().toISOString() }, null, 2);
 }
 /* Semanas transcurridas desde que se guardó una copia (para "envejecer" su nº de semana al restaurarla) */
@@ -5025,7 +5038,7 @@ async function cloudPush(flush){
           let changed=false;
           Object.keys(remote.log).forEach(k=>{
             if(!(k in LOG)){ LOG[k]=remote.log[k]; changed=true; }
-            else if(isEmptyEntry(LOG[k]) && !isEmptyEntry(remote.log[k])){
+            else if(isEmptyEntry(LOG[k]) && !isEmptyEntry(remote.log[k]) && !(+LOG[k].up > +(remote.log[k].up||0))){
               const e=LOG[k], r=remote.log[k];
               r.sets.forEach((s,i)=>{ if(e.sets[i]) Object.assign(e.sets[i], s); else e.sets.push(s); });
               if(r.note) e.note=r.note;
@@ -5607,7 +5620,7 @@ if(UI.liveNow){
   Object.keys(UI.liveNow).forEach(k=>{ if(!k.startsWith(t+"|")){ delete UI.liveNow[k]; changed=true; } });
   if(changed) saveJSON(LS_UI, UI);
 }
-const APP_VERSION = "2026.12.13-2 · BIELA";
+const APP_VERSION = "2026.12.13-3 · BIELA";
 // Pide a iOS/Android que no borre los datos de la app por falta de espacio (si lo soporta)
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
 const verEl=document.getElementById("appVer"); if(verEl) verEl.textContent=APP_VERSION;

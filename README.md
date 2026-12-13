@@ -18,8 +18,13 @@ Opcionalmente se copia a un Gist privado de GitHub con un token que solo vive en
 Al añadir un dato nuevo hay que incluirlo en tres funciones de `index.html`:
 `cloudPayload`, `mergeSecondary` y `fullSnapshot`.
 
+## Pruebas
+
+`node tests/sync.test.js` abre la app en Chromium (Playwright) como dos móviles que
+sincronizan contra un Gist simulado: no toca GitHub ni datos reales.
+
 ## Publicar
 
 1. Cambiar `APP_VERSION` en `index.html` y `CACHE` en `sw.js`.
-2. Comprobar la sintaxis del script y probar la app en un navegador.
+2. Ejecutar `node tests/sync.test.js` y probar la app en un navegador.
 3. Subir a `main`.
