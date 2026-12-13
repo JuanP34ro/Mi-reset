@@ -22,4 +22,4 @@ Al añadir un dato nuevo hay que incluirlo en tres funciones de `index.html`:
 
 1. Cambiar `APP_VERSION` en `index.html` y `CACHE` en `sw.js`.
 2. Comprobar la sintaxis del script y probar la app en un navegador.
-3. Subir a `main` (GitHub Pages sirve la raíz del repositorio).
+3. Subir a `main`.
