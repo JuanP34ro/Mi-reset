@@ -2129,10 +2129,28 @@ const LS_CHECKIN = "reset_gym_checkin_v1";         // check-in pre-sesión: { "Y
 const LS_MEASURES = "reset_gym_measures_v1";       // medidas corporales: { "YYYY-MM-DD": {cintura, cadera, pecho, brazo, muslo} }
 const LS_HABITS = "reset_gym_habits_v1";           // hábitos del día: { "YYYY-MM-DD": {p: comidas con proteína 0-4, w: vasos de agua} }
 const LS_REST = "reset_gym_rest_v1";               // descanso en curso {endAt,total} — sobrevive a recargas/cierres
+const LS_PROFILE_UP = "reset_gym_profile_up_v1";   // cuándo se eligió el plan (entre dispositivos gana el más reciente)
 const LS_PROFILE = "reset_gym_profile_v1";         // plan elegido: fuerza (💪) | tono (🔥 perder peso y tonificar)
 
 function loadJSON(k,def){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):def; }catch(e){ return def; } }
-function saveJSON(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+/* Guardar NUNCA falla en silencio: si iOS no deja escribir (almacenamiento lleno o bloqueado),
+   se libera la instantánea de "deshacer" y se reintenta; si aun así no cabe, se avisa. */
+let storageWarnAt = 0;
+function storageWarn(){
+  if(Date.now()-storageWarnAt < 60000) return;
+  storageWarnAt = Date.now();
+  setTimeout(()=>{ try{ toast("⚠️ No se pudo guardar en este dispositivo. Haz ya una copia: 💾 Copia manual, al final de Entreno", 6000); }catch(e){} }, 0);
+}
+function saveJSON(k,v){
+  let txt;
+  try{ txt=JSON.stringify(v); }catch(e){ return false; }
+  try{ localStorage.setItem(k,txt); return true; }catch(e){}
+  if(k!==LS_PREDO){
+    try{ localStorage.removeItem(LS_PREDO); localStorage.setItem(k,txt); return true; }catch(e){}
+  }
+  if(k!==LS_PREDO && k!==LS_UI && k!==LS_REST) storageWarn();
+  return false;
+}
 const pad2 = n => String(n).padStart(2,"0");
 const dateStr = d => d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
 const todayStr = () => dateStr(new Date());
@@ -2228,11 +2246,23 @@ const PROFILE_INFO = {
   fuerza:{ icon:"💪", label:"Fuerza y músculo", desc:"Torso/pierna 4 días (L·X·V·S) · meditación M y J" },
   tono:{ icon:"🔥", label:"Perder peso y tonificar", desc:"3 días (L·X·V): glúteo/pierna + cuerpo completo, reps altas y remate cardio quema-grasa" }
 };
-function setProfile(p){
+function setProfile(p, up){
   PROFILE = p;
-  try{ localStorage.setItem(LS_PROFILE, p); }catch(e){}
+  try{ localStorage.setItem(LS_PROFILE, p); localStorage.setItem(LS_PROFILE_UP, String(up==null ? Date.now() : up)); }catch(e){ storageWarn(); }
   PROGRAM = (p==="tono") ? PROGRAM_TONO : PROGRAM_FUERZA;
+  if(up==null) scheduleCloudSync();   // elección del usuario: que viaje a la nube
   render();
+}
+const profileUp = () => parseInt(localStorage.getItem(LS_PROFILE_UP)||"0",10) || 0;
+/* Adopta el plan que viene en una copia/nube. force: acción explícita (restaurar, traer,
+   conectar, deshacer). Sin force (fusión en segundo plano) solo si aquí no hay plan elegido
+   o el de la copia se eligió más tarde. Copias antiguas sin plan: no cambia nada. */
+function adoptProfile(d, force){
+  const p = d && d.profile;
+  if(p!=="fuerza" && p!=="tono") return;
+  const up = parseInt(d.profileUp,10) || 0;
+  if(p===PROFILE){ if(up>profileUp()){ try{ localStorage.setItem(LS_PROFILE_UP,String(up)); }catch(e){} } return; }
+  if(force || !PROFILE || up>profileUp()) setProfile(p, up || profileUp());
 }
 
 function todayKey(){ return DAY_ORDER[(new Date().getDay()+6)%7]; } // getDay: 0=Dom
@@ -2265,7 +2295,12 @@ function persist(){ persistLocal(); scheduleCloudSync(); }
 
 /* Snapshot de seguridad antes de una operación destructiva (restaurar/traer de la nube).
    Permite "deshacer" desde la copia manual. */
-function snapshotBefore(){ saveJSON(LS_PREDO, { log:LOG, week:WEEK, dates:TRAINED, plan:PLAN, diary:DIARY, at:Date.now() }); }
+function fullSnapshot(){
+  return { log:LOG, week:WEEK, dates:TRAINED, plan:PLAN, diary:DIARY, mood:MOOD, medit:MEDIT, body:BODY,
+           weights:WEIGHTS, checkin:CHECKIN, measures:MEASURES, habits:HABITS,
+           profile:PROFILE, profileUp:profileUp(), at:Date.now() };
+}
+function snapshotBefore(){ saveJSON(LS_PREDO, fullSnapshot()); }
 
 /* Puntúa una entrada por cantidad de datos (para fusionar sin perder lo más completo).
    Nota, molestia y RPE también son datos (los de rehabilitación, además, valiosos). */
@@ -2391,6 +2426,34 @@ function sanitizeHabits(o){
     if(/^\d{4}-\d{2}-\d{2}$/.test(k) && (p||w)) out[k]={p,w};
   });
   return out;
+}
+/* ÚNICO sitio donde se fusionan los datos secundarios de una copia (manual o nube) con los
+   locales. Al añadir un dato nuevo a la app: aquí, en cloudPayload y en fullSnapshot. */
+function mergeSecondary(d){
+  d = d || {};
+  TRAINED = mergeDates(TRAINED, sanitizeDates(d.dates)); saveJSON(LS_DATES, TRAINED);          // calendario: unión
+  PLAN = mergePlan(PLAN, sanitizePlan(d.plan)); saveJSON(LS_PLAN, PLAN);                        // hitos: unión
+  DIARY = mergeDiary(DIARY, sanitizeDiary(d.diary)); saveJSON(LS_DIARY, DIARY);                 // en el mismo día gana lo local
+  MOOD = mergeDiary(MOOD, sanitizeMood(d.mood)); saveJSON(LS_MOOD, MOOD);
+  MEDIT = mergeDiary(MEDIT, sanitizeMedit(d.medit)); saveJSON(LS_MEDIT, MEDIT);
+  BODY = mergeBody(BODY, sanitizeBody(d.body)); saveJSON(LS_BODY, BODY);                        // el más reciente
+  WEIGHTS = mergeDiary(WEIGHTS, sanitizeWeights(d.weights)); saveJSON(LS_WEIGHTS, WEIGHTS);
+  CHECKIN = mergeDiary(CHECKIN, sanitizeCheckin(d.checkin)); saveJSON(LS_CHECKIN, CHECKIN);
+  MEASURES = mergeDiary(MEASURES, sanitizeMeasures(d.measures)); saveJSON(LS_MEASURES, MEASURES);
+  HABITS = mergeDiary(HABITS, sanitizeHabits(d.habits)); saveJSON(LS_HABITS, HABITS);
+}
+/* Deshacer: REEMPLAZA los datos secundarios por los de la instantánea (solo los que trae) */
+function replaceSecondary(p){
+  if(p.dates){ TRAINED = sanitizeDates(p.dates); saveJSON(LS_DATES, TRAINED); }
+  if(p.plan){ PLAN = sanitizePlan(p.plan); saveJSON(LS_PLAN, PLAN); }
+  if(p.diary){ DIARY = sanitizeDiary(p.diary); saveJSON(LS_DIARY, DIARY); }
+  if(p.mood){ MOOD = sanitizeMood(p.mood); saveJSON(LS_MOOD, MOOD); }
+  if(p.medit){ MEDIT = sanitizeMedit(p.medit); saveJSON(LS_MEDIT, MEDIT); }
+  if("body" in p){ BODY = sanitizeBody(p.body); saveJSON(LS_BODY, BODY); }
+  if(p.weights){ WEIGHTS = sanitizeWeights(p.weights); saveJSON(LS_WEIGHTS, WEIGHTS); }
+  if(p.checkin){ CHECKIN = sanitizeCheckin(p.checkin); saveJSON(LS_CHECKIN, CHECKIN); }
+  if(p.measures){ MEASURES = sanitizeMeasures(p.measures); saveJSON(LS_MEASURES, MEASURES); }
+  if(p.habits){ HABITS = sanitizeHabits(p.habits); saveJSON(LS_HABITS, HABITS); }
 }
 function moodNote(v){
   return v===1 ? "Normal en días exigentes: hoy, comer y dormir bien vale doble."
@@ -4762,16 +4825,8 @@ document.getElementById("restoreBackup").onclick=()=>{
   if(!confirm("¿Restaurar esta copia? Reemplazará los datos actuales de la app.\n(Podrás deshacerlo con el botón ↩️)")) return;
   snapshotBefore();                 // guarda lo actual por si hay que deshacer
   LOG = migrateLog(data.log);
-  TRAINED = mergeDates(TRAINED, sanitizeDates(data.dates)); saveJSON(LS_DATES, TRAINED); // calendario: unión
-  PLAN = mergePlan(PLAN, sanitizePlan(data.plan)); saveJSON(LS_PLAN, PLAN);               // hitos: unión
-  DIARY = mergeDiary(DIARY, sanitizeDiary(data.diary)); saveJSON(LS_DIARY, DIARY);        // diario: unión
-  MOOD = mergeDiary(MOOD, sanitizeMood(data.mood)); saveJSON(LS_MOOD, MOOD);             // sensaciones: unión
-  MEDIT = mergeDiary(MEDIT, sanitizeMedit(data.medit)); saveJSON(LS_MEDIT, MEDIT);       // meditaciones: unión
-  BODY = mergeBody(BODY, sanitizeBody(data.body)); saveJSON(LS_BODY, BODY);                // datos: el más reciente
-  WEIGHTS = mergeDiary(WEIGHTS, sanitizeWeights(data.weights)); saveJSON(LS_WEIGHTS, WEIGHTS); // báscula: unión
-  CHECKIN = mergeDiary(CHECKIN, sanitizeCheckin(data.checkin)); saveJSON(LS_CHECKIN, CHECKIN);
-  MEASURES = mergeDiary(MEASURES, sanitizeMeasures(data.measures)); saveJSON(LS_MEASURES, MEASURES);
-  HABITS = mergeDiary(HABITS, sanitizeHabits(data.habits)); saveJSON(LS_HABITS, HABITS);
+  mergeSecondary(data);
+  adoptProfile(data, true);
   // La semana de la copia se "envejece" según cuándo se guardó (no retrocede el tiempo real)
   const w=parseInt(data.week,10); if(Number.isFinite(w)) setWeek(w + weeksSinceSaved(data.savedAt));
   markCloudReplace();  // el siguiente push refleja esta restauración tal cual
@@ -4785,18 +4840,10 @@ document.getElementById("undoRestore").onclick=()=>{
   if(!p || !p.log || !Object.keys(p.log).length){ toast("No hay nada que deshacer"); return; }
   const when = p.at ? new Date(p.at).toLocaleString("es-ES") : "antes";
   if(!confirm("¿Recuperar los datos que había antes del último cambio? ("+when+")")) return;
-  const current = { log:LOG, week:WEEK, dates:TRAINED, plan:PLAN, diary:DIARY, at:Date.now() }; // permite rehacer
+  const current = fullSnapshot(); // permite rehacer
   LOG = migrateLog(p.log);
-  if(p.dates){ TRAINED = sanitizeDates(p.dates); saveJSON(LS_DATES, TRAINED); }
-  if(p.plan){ PLAN = sanitizePlan(p.plan); saveJSON(LS_PLAN, PLAN); }
-  if(p.diary){ DIARY = sanitizeDiary(p.diary); saveJSON(LS_DIARY, DIARY); }
-  if(p.mood){ MOOD = sanitizeMood(p.mood); saveJSON(LS_MOOD, MOOD); }
-  if(p.medit){ MEDIT = sanitizeMedit(p.medit); saveJSON(LS_MEDIT, MEDIT); }
-  if(p.body){ BODY = sanitizeBody(p.body); saveJSON(LS_BODY, BODY); }
-  if(p.weights){ WEIGHTS = sanitizeWeights(p.weights); saveJSON(LS_WEIGHTS, WEIGHTS); }
-  if(p.checkin){ CHECKIN = sanitizeCheckin(p.checkin); saveJSON(LS_CHECKIN, CHECKIN); }
-  if(p.measures){ MEASURES = sanitizeMeasures(p.measures); saveJSON(LS_MEASURES, MEASURES); }
-  if(p.habits){ HABITS = sanitizeHabits(p.habits); saveJSON(LS_HABITS, HABITS); }
+  replaceSecondary(p);
+  adoptProfile(p, true);
   const w=parseInt(p.week,10); if(Number.isFinite(w)) setWeek(w);
   saveJSON(LS_PREDO, current);
   markCloudReplace();  // el siguiente push refleja el estado recuperado
@@ -4823,7 +4870,7 @@ function cloudPayload(){
   // Sin entradas vacías (las que crea el render al navegar): copias y nube limpias
   const log={};
   Object.keys(LOG).forEach(k=>{ if(!isEmptyEntry(LOG[k])) log[k]=LOG[k]; });
-  return JSON.stringify({ v:2, week:WEEK, log, dates:TRAINED, plan:PLAN, diary:DIARY, mood:MOOD, medit:MEDIT, body:BODY, weights:WEIGHTS, checkin:CHECKIN, measures:MEASURES, habits:HABITS, savedAt:new Date().toISOString() }, null, 2);
+  return JSON.stringify({ v:2, week:WEEK, log, dates:TRAINED, plan:PLAN, diary:DIARY, mood:MOOD, medit:MEDIT, body:BODY, weights:WEIGHTS, checkin:CHECKIN, measures:MEASURES, habits:HABITS, profile:PROFILE, profileUp:profileUp(), savedAt:new Date().toISOString() }, null, 2);
 }
 /* Semanas transcurridas desde que se guardó una copia (para "envejecer" su nº de semana al restaurarla) */
 function weeksSinceSaved(savedAt){
@@ -4900,7 +4947,7 @@ async function cloudFetchRemote(token, id){
   if(f.truncated && f.raw_url){ content=await (await fetch(f.raw_url)).text(); }
   const data=JSON.parse(content);
   if(!data || typeof data.log!=="object") return null;
-  return { log:migrateLog(data.log), week:data.week, dates:sanitizeDates(data.dates), plan:sanitizePlan(data.plan), diary:sanitizeDiary(data.diary), mood:sanitizeMood(data.mood), medit:sanitizeMedit(data.medit), body:sanitizeBody(data.body), weights:sanitizeWeights(data.weights), checkin:sanitizeCheckin(data.checkin), measures:sanitizeMeasures(data.measures), habits:sanitizeHabits(data.habits) };
+  return { log:migrateLog(data.log), week:data.week, dates:sanitizeDates(data.dates), plan:sanitizePlan(data.plan), diary:sanitizeDiary(data.diary), mood:sanitizeMood(data.mood), medit:sanitizeMedit(data.medit), body:sanitizeBody(data.body), weights:sanitizeWeights(data.weights), checkin:sanitizeCheckin(data.checkin), measures:sanitizeMeasures(data.measures), habits:sanitizeHabits(data.habits), profile:data.profile, profileUp:data.profileUp, savedAt:data.savedAt };
 }
 
 /* Tras "Borrar semana" o "Restaurar copia", el siguiente push debe REEMPLAZAR la nube
@@ -4948,16 +4995,8 @@ async function cloudPush(flush){
           });
           if(changed) persistLocal();
           // Calendario, hitos y diario: fusiona lo remoto con lo local (nunca se pierde un día)
-          TRAINED = mergeDates(TRAINED, remote.dates); saveJSON(LS_DATES, TRAINED);
-          PLAN = mergePlan(PLAN, remote.plan); saveJSON(LS_PLAN, PLAN);
-          DIARY = mergeDiary(DIARY, remote.diary); saveJSON(LS_DIARY, DIARY);
-          MOOD = mergeDiary(MOOD, sanitizeMood(remote.mood)); saveJSON(LS_MOOD, MOOD);
-          MEDIT = mergeDiary(MEDIT, sanitizeMedit(remote.medit)); saveJSON(LS_MEDIT, MEDIT);
-          BODY = mergeBody(BODY, sanitizeBody(remote.body)); saveJSON(LS_BODY, BODY);
-          WEIGHTS = mergeDiary(WEIGHTS, sanitizeWeights(remote.weights)); saveJSON(LS_WEIGHTS, WEIGHTS);
-          CHECKIN = mergeDiary(CHECKIN, sanitizeCheckin(remote.checkin)); saveJSON(LS_CHECKIN, CHECKIN);
-          MEASURES = mergeDiary(MEASURES, sanitizeMeasures(remote.measures)); saveJSON(LS_MEASURES, MEASURES);
-          HABITS = mergeDiary(HABITS, sanitizeHabits(remote.habits)); saveJSON(LS_HABITS, HABITS);
+          mergeSecondary(remote);
+          adoptProfile(remote, false);
         }
       }catch(e){ /* si el GET falla seguimos y subimos lo local */ }
     }
@@ -4993,16 +5032,8 @@ async function cloudPull(){
     // FUSIÓN, no reemplazo: antes esto pisaba registros locales más nuevos que la nube
     // (p. ej. si la última subida en el gimnasio falló por mala cobertura).
     LOG = mergeLogs(LOG, remote.log);
-    TRAINED = mergeDates(TRAINED, remote.dates); saveJSON(LS_DATES, TRAINED); // calendario: unión
-    PLAN = mergePlan(PLAN, remote.plan); saveJSON(LS_PLAN, PLAN);             // hitos: unión
-    DIARY = mergeDiary(DIARY, remote.diary); saveJSON(LS_DIARY, DIARY);
-          MOOD = mergeDiary(MOOD, sanitizeMood(remote.mood)); saveJSON(LS_MOOD, MOOD);
-          MEDIT = mergeDiary(MEDIT, sanitizeMedit(remote.medit)); saveJSON(LS_MEDIT, MEDIT);
-          BODY = mergeBody(BODY, sanitizeBody(remote.body)); saveJSON(LS_BODY, BODY);
-          WEIGHTS = mergeDiary(WEIGHTS, sanitizeWeights(remote.weights)); saveJSON(LS_WEIGHTS, WEIGHTS);
-          CHECKIN = mergeDiary(CHECKIN, sanitizeCheckin(remote.checkin)); saveJSON(LS_CHECKIN, CHECKIN);
-          MEASURES = mergeDiary(MEASURES, sanitizeMeasures(remote.measures)); saveJSON(LS_MEASURES, MEASURES);
-          HABITS = mergeDiary(HABITS, sanitizeHabits(remote.habits)); saveJSON(LS_HABITS, HABITS);       // diario: unión
+    mergeSecondary(remote);
+    adoptProfile(remote, true);
     // La semana de la copia se "envejece" según cuándo se guardó (no retrocede el tiempo real)
     const w=parseInt(remote.week,10);
     const aged = Number.isFinite(w) ? w + weeksSinceSaved(remote.savedAt) : NaN;
@@ -5035,16 +5066,8 @@ async function cloudConnect(){
         if(remote && remote.log){
           snapshotBefore();
           LOG = mergeLogs(remote.log, LOG);
-          TRAINED = mergeDates(TRAINED, remote.dates); saveJSON(LS_DATES, TRAINED);
-          PLAN = mergePlan(PLAN, remote.plan); saveJSON(LS_PLAN, PLAN);
-          DIARY = mergeDiary(DIARY, remote.diary); saveJSON(LS_DIARY, DIARY);
-          MOOD = mergeDiary(MOOD, sanitizeMood(remote.mood)); saveJSON(LS_MOOD, MOOD);
-          MEDIT = mergeDiary(MEDIT, sanitizeMedit(remote.medit)); saveJSON(LS_MEDIT, MEDIT);
-          BODY = mergeBody(BODY, sanitizeBody(remote.body)); saveJSON(LS_BODY, BODY);
-          WEIGHTS = mergeDiary(WEIGHTS, sanitizeWeights(remote.weights)); saveJSON(LS_WEIGHTS, WEIGHTS);
-          CHECKIN = mergeDiary(CHECKIN, sanitizeCheckin(remote.checkin)); saveJSON(LS_CHECKIN, CHECKIN);
-          MEASURES = mergeDiary(MEASURES, sanitizeMeasures(remote.measures)); saveJSON(LS_MEASURES, MEASURES);
-          HABITS = mergeDiary(HABITS, sanitizeHabits(remote.habits)); saveJSON(LS_HABITS, HABITS);
+          mergeSecondary(remote);
+          adoptProfile(remote, true);
           const w=parseInt(remote.week,10);
           const aged = Number.isFinite(w) ? w + weeksSinceSaved(remote.savedAt) : NaN;
           if(Number.isFinite(aged) && aged>WEEK) setWeek(aged);
@@ -5113,10 +5136,10 @@ document.getElementById("weekDown").onclick=(e)=>{e.stopPropagation();setWeek(WE
 
 /* ---- Toast ---- */
 let toastT=null;
-function toast(msg){
+function toast(msg, ms){
   const t=document.getElementById("toast");
   t.textContent=msg; t.classList.add("show");
-  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),1900);
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),ms||1900);
 }
 
 /* ===========================================================
@@ -5521,7 +5544,9 @@ if(UI.liveNow){
   Object.keys(UI.liveNow).forEach(k=>{ if(!k.startsWith(t+"|")){ delete UI.liveNow[k]; changed=true; } });
   if(changed) saveJSON(LS_UI, UI);
 }
-const APP_VERSION = "2026.10.04-8 · BIELA";
+const APP_VERSION = "2026.12.13-1 · BIELA";
+// Pide a iOS/Android que no borre los datos de la app por falta de espacio (si lo soporta)
+try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
 const verEl=document.getElementById("appVer"); if(verEl) verEl.textContent=APP_VERSION;
 document.getElementById("weekNum").textContent=WEEK;
 updateSyncPill(cloudConfigured() ? "idle" : "");
