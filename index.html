@@ -966,6 +966,9 @@
     padding:10px 16px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 18px rgba(27,180,232,.35);
     font-variant-numeric:tabular-nums;touch-action:manipulation;animation:rise .25s ease both}
   .rest-mini.show{display:flex}
+  /* Bloque de tendones: mismo lenguaje que el resto, con el número en ámbar para distinguirlo */
+  .ex.tend .ex-num{background:var(--warn);color:#2b1a00;box-shadow:none}
+  .tend-card{margin-top:18px}
   /* Diálogos: el foco va a la caja al abrir (sin borde de foco visible) */
   .modal-box:focus{outline:none}
 </style>
@@ -2076,6 +2079,96 @@ function sessionsPerWeek(){ return DAY_ORDER.filter(d=>PROGRAM[d] && PROGRAM[d].
 /* ---- Estiramientos finales (cool-down) ----
    Compartidos por sesión (no dependen del material). Cada uno: texto (t),
    búsqueda de vídeo (q) y consejo (tip). Mantener 20-30 s, sin rebotes. */
+/* ===========================================================
+   TENDONES · bloque isométrico opcional al final de la sesión
+   Criterio (revisiones de Bohm 2015 y Lazarczuk 2022): el tendón se adapta a carga ALTA
+   mantenida durante meses; el tipo de contracción no es lo decisivo. Los isométricos son
+   una forma segura de aplicarla, así que cada ejercicio trae su escalera para que siga
+   siendo duro. Días de pierna: rodilla y Aquiles. Días de torso: agarre/hombro y codo.
+   Se registran en segundos (columna Seg) y kg extra. No cuentan para "sesión completada".
+   =========================================================== */
+const TEND_MAX = 45, TEND_MIN = 20;   // segundos por aguante
+function tendEx(id, name, o){
+  return Object.assign({id, name, scheme:"4 × 20-45 seg", rest:45, sets:4, timed:true, tendon:true, vid:ytSearch(o.q||name)}, o);
+}
+const T_WALL = "Espalda en la pared, rodillas a unos 90° y encima de los tobillos. Aguanta respirando normal. Tiene que costar: si salen 45 s en las 4 series, pon peso sobre los muslos o pasa a una pierna (⇄).";
+const T_GEM  = "De pie en un escalón, sube y aguanta con el talón a media altura y la rodilla estirada. Una mano apoyada solo para el equilibrio. Cuando salgan 45 s, coge peso en la otra mano.";
+const T_FLEX = "Baja hasta dejar los codos a unos 90° y aguanta ahí: cuerpo en tabla, codos a unos 45° del tronco, sin hundir los hombros. Si salen 45 s en las 4 series: peso a la espalda o aguanta más abajo.";
+const T_HANG = "Manos a la anchura de los hombros y hombros lejos de las orejas (escápulas abajo): colgado ACTIVO, no te dejes caer sobre el hombro. Si el hombro molesta, usa los pies apoyados o el aguante con mancuernas (⇄).";
+const A_WALL1 = {name:"Sentadilla isométrica en pared a una pierna (más difícil)", note:"Misma posición con una pierna estirada al frente. Cambia de pierna en cada aguante.", vid:ytSearch("wall sit a una pierna tecnica"), illu:{s:"wall-sit",f:2}};
+const A_GEM2  = {name:"Gemelo isométrico a dos piernas (más fácil)", note:"Los dos talones a media altura. Cuando salgan 45 s, pasa a una pierna.", vid:ytSearch("gemelo isometrico de pie tecnica"), illu:{s:"calf-raise",f:2}};
+const A_FLEXK = {name:"Flexión isométrica de rodillas (más fácil)", note:"Mismo aguante con las rodillas apoyadas. Cuando salgan 45 s, pasa a la normal.", vid:ytSearch("flexiones de rodillas tecnica"), illu:{s:"knee-push-up",f:2}};
+const A_FLEXB = {name:"Flexión isométrica abajo del todo (más difícil)", note:"Aguanta con el pecho a un par de dedos del suelo, sin apoyarlo.", vid:ytSearch("flexion isometrica abajo tecnica"), illu:{s:"push-up",f:3}};
+const TENDON = {
+  pierna:{
+    gym:[
+      tendEx("tend_sentadilla","Sentadilla isométrica en pared",{note:T_WALL, q:"sentadilla isometrica en pared wall sit tecnica", illu:{s:"wall-sit",f:2}, alts:[
+        A_WALL1,
+        {name:"Extensión de cuádriceps isométrica (aguanta a media altura)", note:"La forma más fácil de cargar fuerte el tendón rotuliano: sube el peso con las dos piernas y aguanta con las rodillas a medio estirar. Peso que te deje 20-45 s.", vid:ytSearch("extension de cuadriceps isometrica tendon rotuliano"), illu:{s:"leg-extension",f:2}},
+        {name:"Prensa isométrica a una pierna (rodilla a 90°)", note:"Baja hasta 90° y aguanta sin bloquear. Cambia de pierna en cada aguante.", vid:ytSearch("prensa a una pierna tecnica"), illu:{s:"leg-press",f:2}}
+      ]}),
+      tendEx("tend_gemelo","Gemelo isométrico a una pierna (talón a media altura)",{scheme:"3 × 20-45 seg por pierna", sets:3, rest:30, note:T_GEM, q:"gemelo isometrico a una pierna tendon de aquiles", illu:{s:"single-leg-calf-raise",f:3}, alts:[
+        A_GEM2,
+        {name:"Gemelo isométrico en máquina (aguanta a media altura)", note:"En la máquina de gemelo o en la prensa: carga alta y aguanta a medio recorrido.", vid:ytSearch("gemelo en maquina tecnica"), illu:{s:"standing-calf-raise",f:2}}
+      ]})
+    ],
+    casa:[
+      tendEx("casa_tend_sentadilla","Sentadilla isométrica en pared",{note:T_WALL, q:"sentadilla isometrica en pared wall sit tecnica", illu:{s:"wall-sit",f:2}, alts:[
+        A_WALL1,
+        {name:"Sentadilla isométrica en pared con mancuernas sobre los muslos", note:"Mismo aguante con peso encima de los muslos: sube el peso cuando salgan 45 s.", vid:ytSearch("wall sit con peso tecnica"), illu:{s:"wall-sit",f:2}}
+      ]}),
+      tendEx("casa_tend_gemelo","Gemelo isométrico a una pierna (talón a media altura)",{scheme:"3 × 20-45 seg por pierna", sets:3, rest:30, note:T_GEM, q:"gemelo isometrico a una pierna tendon de aquiles", illu:{s:"single-leg-calf-raise",f:3}, alts:[A_GEM2]})
+    ],
+    hotel:[
+      tendEx("hotel_tend_sentadilla","Sentadilla isométrica en pared",{note:T_WALL.replace("pon peso","pon la mochila"), q:"sentadilla isometrica en pared wall sit tecnica", illu:{s:"wall-sit",f:2}, alts:[
+        A_WALL1,
+        {name:"Sentadilla isométrica en pared con la mochila sobre los muslos", note:"Mismo aguante con la mochila cargada encima de los muslos.", vid:ytSearch("wall sit con peso tecnica"), illu:{s:"wall-sit",f:2}}
+      ]}),
+      tendEx("hotel_tend_gemelo","Gemelo isométrico a una pierna (talón a media altura)",{scheme:"3 × 20-45 seg por pierna", sets:3, rest:30, note:T_GEM.replace("coge peso en la otra mano","ponte la mochila"), q:"gemelo isometrico a una pierna tendon de aquiles", illu:{s:"single-leg-calf-raise",f:3}, alts:[A_GEM2]})
+    ]
+  },
+  torso:{
+    gym:[
+      tendEx("tend_colgado","Colgado activo de barra",{note:T_HANG, q:"dead hang activo escapulas tecnica", illu:{s:"pull-up",f:3}, alts:[
+        {name:"Colgado con los pies apoyados (más fácil)", note:"Barra baja o cajón bajo los pies: descarga parte del peso con las piernas y ve quitando apoyo.", vid:ytSearch("dead hang asistido pies apoyados"), illu:{s:"pull-up",f:3}},
+        {name:"Aguante con mancuernas pesadas a los lados (sin barra)", note:"De pie, una mancuerna pesada en cada mano, hombros atrás y abajo. Entrena el agarre sin colgar el hombro.", vid:ytSearch("farmer hold agarre mancuernas tecnica")},
+        {name:"Colgado activo con peso (avanzado)", note:"Solo cuando 45 s sin peso salgan en las 4 series. Cinturón de lastre o mancuerna entre los pies.", vid:ytSearch("dead hang con lastre"), illu:{s:"pull-up",f:3}}
+      ]}),
+      tendEx("tend_flexion","Flexión isométrica (aguanta a media bajada)",{note:T_FLEX, q:"flexion isometrica aguante tecnica", illu:{s:"push-up",f:3}, alts:[A_FLEXK, A_FLEXB,
+        {name:"Flexión isométrica con disco a la espalda (avanzado)", note:"Que alguien te coloque un disco entre las escápulas, o usa un chaleco lastrado.", vid:ytSearch("flexiones con peso tecnica"), illu:{s:"weighted-push-up",f:2}}
+      ]})
+    ],
+    casa:[
+      tendEx("casa_tend_colgado","Aguante con mancuernas pesadas a los lados",{note:"De pie, una mancuerna pesada en cada mano, hombros atrás y abajo, sin encogerlos. Entrena agarre y antebrazo. Con barra de puerta, cambia al colgado activo (⇄).", q:"farmer hold agarre mancuernas tecnica", alts:[
+        {name:"Colgado activo de barra de puerta (si tienes)", note:T_HANG, vid:ytSearch("dead hang activo escapulas tecnica"), illu:{s:"pull-up",f:3}},
+        {name:"Aguante de una mancuerna pesada a una mano (más difícil)", note:"Una sola mancuerna: el tronco no se inclina. Cambia de mano en cada aguante.", vid:ytSearch("suitcase hold tecnica")}
+      ]}),
+      tendEx("casa_tend_flexion","Flexión isométrica (aguanta a media bajada)",{note:T_FLEX.replace("peso a la espalda","mochila a la espalda"), q:"flexion isometrica aguante tecnica", illu:{s:"push-up",f:3}, alts:[A_FLEXK, A_FLEXB]})
+    ],
+    hotel:[
+      tendEx("hotel_tend_colgado","Aguante de mochila cargada a una mano",{scheme:"3 × 20-45 seg por mano", sets:3, rest:30, note:"Mochila cargada cogida por el asa, brazo estirado, hombro atrás y abajo, tronco recto. Mete más peso cuando salgan 45 s.", q:"suitcase hold tecnica", alts:[
+        {name:"Colgado activo de barra de parque, rama firme o marco", note:T_HANG, vid:ytSearch("dead hang activo escapulas tecnica"), illu:{s:"pull-up",f:3}},
+        {name:"Aguante de toalla (mochila colgando de una toalla enrollada)", note:"Agarrar la toalla en vez del asa exige mucho más a los dedos.", vid:ytSearch("towel hold agarre")}
+      ]}),
+      tendEx("hotel_tend_flexion","Flexión isométrica (aguanta a media bajada)",{note:T_FLEX.replace("peso a la espalda","mochila a la espalda"), q:"flexion isometrica aguante tecnica", illu:{s:"push-up",f:3}, alts:[A_FLEXK, A_FLEXB]})
+    ]
+  }
+};
+const TENDON_DAY = { pierna_a:"pierna", pierna_b:"pierna", tono_gluteo_a:"pierna", torso_a:"torso", torso_b:"torso", tono_full_a:"torso", tono_gluteo_b:"mixto" };
+/* Ejercicios de tendón de una sesión en un lugar. El día mixto de Tono lleva uno de cada zona. */
+function tendonList(day, loc){
+  const g = day && TENDON_DAY[day.key]; loc = loc || LOCATION;
+  if(!g) return [];
+  if(g==="mixto") return [TENDON.pierna[loc][0], TENDON.torso[loc][0]];
+  return TENDON[g][loc] || [];
+}
+const isTendonId = id => /(^|_)tend_/.test(String(id));
+const TEND_ZONA = { sentadilla:["Tendón rotuliano","Cuádriceps"], gemelo:["Tendón de Aquiles","Gemelo"], colgado:["Agarre y antebrazo","Hombro"], flexion:["Codo y tríceps","Pecho"] };
+function tendChips(id){
+  const z = TEND_ZONA[String(id).replace(/^.*tend_/,"")] || [];
+  return `<div class="chips">${z.map((t,i)=>`<span class="chip${i===0?" p":""}">${t}</span>`).join("")}</div>`;
+}
+
 const STRETCH = {
   pierna_a:[
     {t:"Cuádriceps de pie (talón al glúteo)", q:"estiramiento de cuadriceps de pie tecnica", tip:"Mete la cadera adelante y mantén las rodillas juntas. 20-30 s por pierna."},
@@ -2656,6 +2749,15 @@ function schemeForBlock(ex, week){
 /* Sugerencia de progresión para un ejercicio, según el último entreno con datos.
    Implementa la "luz verde": tope de reps en TODAS las series de trabajo → subir peso. */
 function progressionHint(day, ex){
+  if(ex.tendon){
+    const prev = lastFilledBefore(day.key, ex.id, WEEK);
+    if(!prev) return {kind:"new", text:"Primer registro: aguanta entre "+TEND_MIN+" y "+TEND_MAX+" s con esfuerzo alto, acabando con unos 10 s de margen. Apunta los segundos de cada aguante."};
+    const work = prev.e.sets.filter(s=>s.r!=="");
+    if(!work.length) return null;
+    return work.every(s=>parseNum(s.r)>=TEND_MAX)
+      ? {kind:"up", text:"🟢 La última vez aguantaste "+TEND_MAX+" s en todas las series: pasa a la variante más difícil (⇄) o añade peso, y vuelve a empezar hacia "+TEND_MIN+" s. El tendón necesita que siga costando."}
+      : {kind:"reps", text:"Misma variante y mismo peso: suma segundos hacia "+TEND_MAX+" en todas las series. Respira normal, sin aguantar el aire."};
+  }
   if(ex.id==="tono_cardio" || /min/i.test(ex.scheme||"")) return null; // el cardio no progresa por reps/peso
   // Usa el esquema ajustado al bloque: la "luz verde" coincide con lo que ve la tabla
   const range = repRange(schemeForBlock(ex));
@@ -3267,6 +3369,18 @@ function renderPlan(){
     <p class="plan-tip">💡 Al marcar "molestia" en un ejercicio, este protocolo aparece ahí mismo. Pendiente de validar con el fisio: pike push-up y fondos en silla (viaje).</p></div>`;
   foldify(sem); content.appendChild(sem);
 
+  const td=document.createElement("div"); td.className="plan-card fold";
+  td.innerHTML=`<h3>🦴 Tendones: isométricos <span class="fold-chev">▾</span></h3><div class="fold-body">
+    <p>Al final de cada sesión completa hay un bloque opcional de aguantes. En los días de pierna trabaja rodilla y Aquiles; en los de torso, agarre, hombro y codo.</p>
+    <ul class="plan-ul">
+      <li><b>Qué fortalece el tendón:</b> carga alta mantenida, durante 12 semanas o más. Que el ejercicio sea isométrico no es lo decisivo; lo es que cueste.</li>
+      <li><b>Dosis:</b> aguantes de ${TEND_MIN}-${TEND_MAX} s, acabando con unos 10 s de margen, dos veces por semana por zona.</li>
+      <li><b>Progresión:</b> al llegar a ${TEND_MAX} s en todas las series, sube de variante (⇄) o añade peso. Un aguante cómodo ya no entrena el tendón.</li>
+      <li><b>Seguridad:</b> respira normal. La tensión sube durante el esfuerzo: con hipertensión sin controlar, consúltalo antes.</li>
+    </ul>
+    <p class="plan-tip">💡 Tus pesas ya cargan los tendones; este bloque lo completa. La evidencia es sólida en rodilla y Aquiles, y una extrapolación razonable en hombro, codo y mano.</p></div>`;
+  foldify(td); content.appendChild(td);
+
   MILESTONES.forEach(group=>{
     const sec=document.createElement("div"); sec.className="plan-card fold";
     const done=group.items.filter(it=>PLAN[it.id]).length;
@@ -3619,6 +3733,9 @@ function renderEntreno(){
   exList.forEach((ex,i)=> content.appendChild(renderExercise(day,ex,i+1)));
   illuPrefetch(day, exList);
 
+  // Tendones: bloque isométrico opcional (solo en sesión completa; en express no hay tiempo)
+  if(sessionMode==="full") renderTendon(day);
+
   // Estiramientos finales (cool-down)
   renderStretch(day);
 
@@ -3854,6 +3971,34 @@ function renderWarmup(day,sv){
 }
 
 /* Estiramientos finales (cool-down) — tarjeta colapsable con vídeo y consejo por ítem */
+function renderTendon(day){
+  const list = tendonList(day);
+  if(!list.length) return;
+  const id = "tendon_block";
+  const collapsed = UI.collapsed[id];
+  const done = list.filter(ex=>entryComplete(LOG[logKey(WEEK,day.key,ex.id)])).length;
+  const card=document.createElement("div");
+  card.className="card tend-card"+(collapsed?" collapsed":"");
+  card.innerHTML = `
+    <div class="card-head">
+      <span class="icon">🦴</span>
+      <h2>Tendones · isométricos</h2>
+      <span class="sub">${done?done+"/"+list.length+" · ":""}opcional · 8-10 min</span>
+      <span class="chev">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="stretch-intro">Aguantes duros para ${TENDON_DAY[day.key]==="pierna"?"rodilla y Aquiles":TENDON_DAY[day.key]==="torso"?"agarre, hombro y codo":"rodilla y agarre"}. El tendón se fortalece con carga alta mantenida durante meses: las pesas de hoy ya lo trabajan y esto lo completa.</div>
+      <div class="warm-item"><span class="n">1</span><span class="wi-txt"><b>Aguantes de ${TEND_MIN}-${TEND_MAX} s</b> que cuesten: acaba cada uno con unos 10 s de margen.</span></div>
+      <div class="warm-item"><span class="n">2</span><span class="wi-txt"><b>Respira normal</b>, sin aguantar el aire. Con tensión alta sin controlar, consúltalo antes.</span></div>
+      <div class="warm-item"><span class="n">3</span><span class="wi-txt"><b>Apunta los segundos</b> (y los kg extra si usas peso). Al llegar a ${TEND_MAX} s en todos, sube de variante o de peso.</span></div>
+      <div class="warm-item"><span class="n">4</span><span class="wi-txt"><b>Dolor en el tendón</b> que sube al repetir: para y sigue el protocolo de molestia.</span></div>
+    </div>`;
+  card.querySelector(".card-head").onclick=()=>{ UI.collapsed[id]=!UI.collapsed[id]; saveJSON(LS_UI,UI); render(); };
+  content.appendChild(card);
+  if(collapsed) return;   // plegado = hoy no lo hago: no se muestran las tarjetas
+  list.forEach((ex,i)=> content.appendChild(renderExercise(day, ex, "T"+(i+1))));
+}
+
 function renderStretch(day){
   const list = STRETCH[day.key];
   if(!list) return;
@@ -4051,7 +4196,7 @@ const METODO_RULES = {
 };
 const SUPER_PAIRS = { pierna_a:["ext_cuad","curl_fem_tumb"], torso_a:["elev_lat","tri_pushdown"], pierna_b:["curl_fem_sent","gemelo_sent"] };
 function metodosFor(day, ex, entry){
-  if(PROFILE==="tono" || WEEK<7 || planBlock(WEEK).isDeload || ex.key || entry.molestia) return [];
+  if(ex.tendon || PROFILE==="tono" || WEEK<7 || planBlock(WEEK).isDeload || ex.key || entry.molestia) return [];
   const out=[];
   if(METODO_RULES.myo.test(ex.id)) out.push("myo");
   if(LOCATION==="gym" && METODO_RULES.drop.test(ex.id)) out.push("drop");
@@ -4176,10 +4321,12 @@ function renderExercise(day,ex,num){
   const choiceKey = LOCATION+"|"+day.key+"|"+ex.id;
   let ci = UI.altChoice[choiceKey]||0; if(ci>=variants.length) ci=0;
   const active = variants[ci];
-  const slug = illuSlug(ex, active, ci);
+  // Isométricos: un fotograma fijo de la posición que se aguanta (no una animación de repeticiones)
+  const stillIllu = ex.tendon ? (ci>0 ? active.illu : ex.illu) : null;
+  const slug = ex.tendon ? ((stillIllu && ILLU_META[stillIllu.s]) ? stillIllu.s : null) : illuSlug(ex, active, ci);
 
   const wrap=document.createElement("div");
-  wrap.className="ex"+(open?" open":"")+(allDone?" done":"");
+  wrap.className="ex"+(open?" open":"")+(allDone?" done":"")+(ex.tendon?" tend":"");
   wrap.dataset.ex=ex.id;
 
   // header
@@ -4207,11 +4354,16 @@ function renderExercise(day,ex,num){
   // Ilustración animada + músculos que trabaja (toca para ver en grande con el mapa muscular)
   if(slug){
     const il=document.createElement("div"); il.className="illu-row";
+    if(stillIllu){
+      il.innerHTML=`<div class="illu-wrap"><div class="illu still"><img class="on" src="img/ex/${slug}-${stillIllu.f}.webp" alt="" loading="lazy" decoding="async"></div></div><div class="illu-info"><div class="illu-t">Aguanta esta posición</div>${tendChips(ex.id)}</div>`;
+      detail.appendChild(il);
+    }else{
     il.innerHTML=`${illuFigure(slug,"",active.note)}<div class="illu-info"><div class="illu-t">Trabaja</div>${illuChips(slug)}<button class="illu-big">🔍 Ver en grande y músculos</button></div>`;
     const open=()=>openIllu(slug, active.name, active.note);
     il.querySelector(".illu").onclick=open; il.querySelector(".illu-big").onclick=open;
     detail.appendChild(il);
     if(UI.openEx[ex.id]) requestAnimationFrame(()=>illuMount(il));
+    }
   }
 
   // Referencia del último entreno con datos (busca en todas las semanas y lugares)
@@ -4221,7 +4373,7 @@ function renderExercise(day,ex,num){
     ref.className="last-time";
     if(prevRef){
       const str = prevRef.e.sets.filter(s=>s.w!==""||s.r!=="")
-        .map(s=>`${esc(s.w)||"–"}kg × ${esc(s.r)||"–"}`).join(", ");
+        .map(s=> ex.timed ? `${esc(s.r)||"–"} s${s.w!==""?" +"+esc(s.w)+" kg":""}` : `${esc(s.w)||"–"}kg × ${esc(s.r)||"–"}`).join(", ");
       // Con marca de tiempo muestra la fecha real ("3 jul"); si no, la semana
       const where = (prevRef.e.up ? fmtDate(prevRef.e.up)+" · sem "+prevRef.w : "sem "+prevRef.w)
         + (prevRef.loc!==LOCATION ? " · "+LOCATIONS[prevRef.loc].label : "");
@@ -4275,7 +4427,7 @@ function renderExercise(day,ex,num){
   const hasPrevBest = prevBest.weight>0 || prevBest.e1rm>0;
   const table=document.createElement("table");
   table.className="sets";
-  table.innerHTML=`<thead><tr><th>Serie</th><th>Peso (kg)</th><th>Reps</th><th>RPE</th><th>✓</th></tr></thead>`;
+  table.innerHTML=`<thead><tr><th>Serie</th><th>${ex.timed?"Extra (kg)":"Peso (kg)"}</th><th>${ex.timed?"Seg":"Reps"}</th><th>RPE</th><th>✓</th></tr></thead>`;
   const tb=document.createElement("tbody");
   entry.sets.slice(0,visN).forEach((s,si)=>{
     const tr=document.createElement("tr");
@@ -4283,7 +4435,7 @@ function renderExercise(day,ex,num){
     const prevSet = prevRef && prevRef.e.sets[si]; // para autocompletar (placeholder)
 
     // ¿es récord? (supera la mejor marca previa, sin contar calentamiento)
-    const setE = e1rm(s.w,s.r);
+    const setE = ex.timed ? null : e1rm(s.w,s.r);   // un aguante en segundos no tiene 1RM
     const isPR = !s.warm && hasPrevBest && (
       (parseNum(s.w)>prevBest.weight && prevBest.weight>0) ||
       (setE && prevBest.e1rm>0 && setE>prevBest.e1rm)
@@ -4302,7 +4454,7 @@ function renderExercise(day,ex,num){
     inW.type="text"; inW.inputMode="decimal"; inW.autocomplete="off"; inW.enterKeyHint="done";
     inW.value=s.w;
     inW.placeholder = (prevSet && prevSet.w!=="") ? prevSet.w : "–"; // referencia del último entreno (apagado)
-    inW.setAttribute("aria-label", `Serie ${si+1} peso en kg`);
+    inW.setAttribute("aria-label", ex.timed ? `Serie ${si+1} peso extra en kg` : `Serie ${si+1} peso en kg`);
     inW.oninput=()=>{
       const v=inW.value.replace(/[^\d.,]/g,"");
       if(v!==inW.value) inW.value=v;
@@ -4315,7 +4467,7 @@ function renderExercise(day,ex,num){
     inR.type="text"; inR.inputMode="numeric"; inR.autocomplete="off"; inR.enterKeyHint="done";
     inR.value=s.r;
     inR.placeholder = (prevSet && prevSet.r!=="") ? prevSet.r : "–";
-    inR.setAttribute("aria-label", `Serie ${si+1} repeticiones`);
+    inR.setAttribute("aria-label", ex.timed ? `Serie ${si+1} segundos aguantados` : `Serie ${si+1} repeticiones`);
     inR.oninput=()=>{
       const v=inR.value.replace(/[^\d]/g,"");
       if(v!==inR.value) inR.value=v;
@@ -4365,7 +4517,7 @@ function renderExercise(day,ex,num){
   detail.appendChild(table);
 
   // Resumen e1RM del ejercicio (mejor serie de trabajo con datos; independiente del modo de vista)
-  const workE = entry.sets.filter(s=>!s.warm).map(s=>e1rm(s.w,s.r)).filter(Boolean);
+  const workE = ex.timed ? [] : entry.sets.filter(s=>!s.warm).map(s=>e1rm(s.w,s.r)).filter(Boolean);
   if(workE.length){
     const best=Math.max(...workE);
     const e1=document.createElement("div");
@@ -4433,7 +4585,19 @@ function renderExercise(day,ex,num){
   aVid.innerHTML="▶ Técnica";
   const bHist=document.createElement("button");
   bHist.className="btn btn-hist"; bHist.innerHTML="📈 Historial";
-  row.append(bRest,aVid,bHist);
+  if(ex.tendon){
+    // Cronómetro del aguante: objetivo = lo de la última vez + 5 s (entre 20 y 45)
+    const lastSecs = prevRef ? Math.max(0, ...prevRef.e.sets.map(s=>parseNum(s.r)).filter(v=>!isNaN(v))) : 0;
+    const target = Math.min(TEND_MAX, Math.max(TEND_MIN, lastSecs ? lastSecs+5 : TEND_MIN));
+    const bHold=document.createElement("button");
+    bHold.className="btn btn-rest"; bHold.innerHTML=`⏱ Aguante ${target}s`;
+    bHold.onclick=()=>startRest(target, "Aguanta · respira", {name:active.name, t:"Isométrico", sub:"Objetivo "+target+" s · apunta los segundos al acabar"});
+    bRest.className="btn btn-hist"; bRest.innerHTML=`Descanso ${ex.rest}s`;
+    bHist.style.display="none";   // el historial es de kilos; aquí la referencia es «Última vez»
+    row.append(bHold,bRest,aVid,bHist);
+  }else{
+    row.append(bRest,aVid,bHist);
+  }
   detail.appendChild(row);
 
   // history panel
@@ -4748,13 +4912,13 @@ function openExport(){
       if(!variant) return;
       let block=`\n── ${variant.title} (${DAY_SHORT[d]} · ${LOCATIONS[loc].label}) ──\n`;
       let any=false;
-      variant.exercises.forEach((ex,i)=>{
+      variant.exercises.concat(tendonList(s, loc)).forEach((ex,i)=>{
         const e=LOG[logKey(WEEK,s.key,ex.id,loc)];
         // Incluye también series solo marcadas como hechas (peso corporal / planchas)
         if(e && e.sets.some(st=>st.w!==""||st.r!==""||st.done)){
           any=true;
           const sets=e.sets.filter(st=>st.w!==""||st.r!==""||st.done)
-            .map(st=> (st.w!==""||st.r!=="") ? `${st.w||"–"}kg×${st.r||"–"}` : "✓").join("  ");
+            .map(st=> ex.timed ? (st.r!=="" ? `${st.r}s${st.w!==""?"+"+st.w+"kg":""}` : "✓") : (st.w!==""||st.r!=="") ? `${st.w||"–"}kg×${st.r||"–"}` : "✓").join("  ");
           block += `${i+1}. ${exDisplayName(loc, s.key, ex)}\n   ${sets}`;
           if(e.molestia) block += `\n   😬 molestia`;
           if(e.note) block += `\n   ✎ ${e.note}`;
@@ -5224,7 +5388,7 @@ const EX_INDEX = (()=>{
   [PROGRAM_FUERZA, PROGRAM_TONO].forEach(P=>Object.values(P).forEach(day=>{
     if(!day.variants) return;
     Object.keys(day.variants).forEach(loc=>{
-      day.variants[loc].exercises.forEach(ex=>{ if(!idx[ex.id]) idx[ex.id]={name:ex.name, session:day.key, loc, ex}; });
+      day.variants[loc].exercises.concat(tendonList(day, loc)).forEach(ex=>{ if(!idx[ex.id]) idx[ex.id]={name:ex.name, session:day.key, loc, ex}; });
     });
   }));
   return idx;
@@ -5251,6 +5415,7 @@ function computeProgress(){
       if(s.done){ totalSets++; if(perWeek[week]) perWeek[week].sets++; }
       if(s.warm) return;  // el calentamiento no cuenta para volumen ni récords
       if(!s.done) return; // solo cuentan series realmente completadas (✓)
+      if(isTendonId(ex)) return; // aguantes en segundos: ni volumen ni récords de peso
       if(!isNaN(wv) && !isNaN(rv)){
         const vol=wv*rv; totalVolume+=vol; if(perWeek[week]) perWeek[week].volume+=vol;
       }
@@ -5307,8 +5472,9 @@ function weekStats(){
     const q=parseKey(k); if(q.week!==WEEK) return;
     const e=LOG[k]; if(!e || !e.sets) return;
     let best=0;
+    const tend=isTendonId(q.ex);
     e.sets.forEach(s=>{
-      if(!s.done) return; sets++; if(s.warm) return;
+      if(!s.done) return; sets++; if(s.warm || tend) return;
       const w=parseNum(s.w), r=parseNum(s.r);
       if(!isNaN(w) && !isNaN(r)){ vol+=w*r; if(w>best) best=w; }
     });
@@ -5615,7 +5781,7 @@ if(UI.liveNow){
   Object.keys(UI.liveNow).forEach(k=>{ if(!k.startsWith(t+"|")){ delete UI.liveNow[k]; changed=true; } });
   if(changed) saveJSON(LS_UI, UI);
 }
-const APP_VERSION = "2026.12.13-5 · BIELA";
+const APP_VERSION = "2026.12.20-1 · BIELA";
 // Pide a iOS/Android que no borre los datos de la app por falta de espacio (si lo soporta)
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
 const verEl=document.getElementById("appVer"); if(verEl) verEl.textContent=APP_VERSION;
