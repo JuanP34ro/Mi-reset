@@ -966,6 +966,16 @@
     padding:10px 16px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 18px rgba(27,180,232,.35);
     font-variant-numeric:tabular-nums;touch-action:manipulation;animation:rise .25s ease both}
   .rest-mini.show{display:flex}
+  /* Retoques de diseño: semana en el mismo tono que «Fase», los 7 días a la vista sin deslizar,
+     y casilla de serie grande para acertar con el dedo en el gimnasio */
+  .pill.week{background:rgba(255,255,255,.16);color:#fff}
+  .pill.week button{color:#fff}
+  .days{overflow:visible;gap:4px}
+  .day-btn{flex:1 1 0;min-width:0;padding:7px 0}
+  .day-btn small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .set-done{width:38px;height:38px;border-radius:10px;font-size:17px}
+  .sets th:last-child{width:46px}
+  .sets td:last-child{padding:3px 0 3px 4px}
   /* Bloque de tendones: mismo lenguaje que el resto, con el número en ámbar para distinguirlo */
   .ex.tend .ex-num{background:var(--warn);color:#2b1a00;box-shadow:none}
   .tend-card{margin-top:18px}
@@ -2072,7 +2082,7 @@ const PROGRAM_TONO = {
 const DAY_ORDER = ["lunes","martes","miercoles","jueves","viernes","sabado","domingo"];
 const DAY_SHORT = {lunes:"Lun",martes:"Mar",miercoles:"Mié",jueves:"Jue",viernes:"Vie",sabado:"Sáb",domingo:"Dom"};
 // Etiqueta del día según el plan activo (se resuelve en el render)
-function dayTag(d){ const day=PROGRAM[d]; return (day && day.type==="session") ? day.label : (day && day.medit ? "Medita" : "Descanso"); }
+function dayTag(d){ const day=PROGRAM[d]; return (day && day.type==="session") ? day.label : (day && day.medit ? "Medita" : "Libre"); }
 // Sesiones semanales del plan activo (fuerza: 4 · tonificar: 3)
 function sessionsPerWeek(){ return DAY_ORDER.filter(d=>PROGRAM[d] && PROGRAM[d].type==="session").length; }
 
@@ -5796,7 +5806,7 @@ if(UI.liveNow){
   Object.keys(UI.liveNow).forEach(k=>{ if(!k.startsWith(t+"|")){ delete UI.liveNow[k]; changed=true; } });
   if(changed) saveJSON(LS_UI, UI);
 }
-const APP_VERSION = "2026.12.20-2 · BIELA";
+const APP_VERSION = "2026.12.20-3 · BIELA";
 // Pide a iOS/Android que no borre los datos de la app por falta de espacio (si lo soporta)
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
 const verEl=document.getElementById("appVer"); if(verEl) verEl.textContent=APP_VERSION;
