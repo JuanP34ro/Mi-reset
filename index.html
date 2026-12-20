@@ -2088,6 +2088,7 @@ function sessionsPerWeek(){ return DAY_ORDER.filter(d=>PROGRAM[d] && PROGRAM[d].
    Se registran en segundos (columna Seg) y kg extra. No cuentan para "sesión completada".
    =========================================================== */
 const TEND_MAX = 45, TEND_MIN = 20;   // segundos por aguante
+const TEND_PREP = 10;                 // cuenta atrás para soltar el móvil y colocarse
 function tendEx(id, name, o){
   return Object.assign({id, name, scheme:"4 × 20-45 seg", rest:45, sets:4, timed:true, tendon:true, vid:ytSearch(o.q||name)}, o);
 }
@@ -3990,7 +3991,7 @@ function renderTendon(day){
       <div class="stretch-intro">Aguantes duros para ${TENDON_DAY[day.key]==="pierna"?"rodilla y Aquiles":TENDON_DAY[day.key]==="torso"?"agarre, hombro y codo":"rodilla y agarre"}. El tendón se fortalece con carga alta mantenida durante meses: las pesas de hoy ya lo trabajan y esto lo completa.</div>
       <div class="warm-item"><span class="n">1</span><span class="wi-txt"><b>Aguantes de ${TEND_MIN}-${TEND_MAX} s</b> que cuesten: acaba cada uno con unos 10 s de margen.</span></div>
       <div class="warm-item"><span class="n">2</span><span class="wi-txt"><b>Respira normal</b>, sin aguantar el aire. Con tensión alta sin controlar, consúltalo antes.</span></div>
-      <div class="warm-item"><span class="n">3</span><span class="wi-txt"><b>Apunta los segundos</b> (y los kg extra si usas peso). Al llegar a ${TEND_MAX} s en todos, sube de variante o de peso.</span></div>
+      <div class="warm-item"><span class="n">3</span><span class="wi-txt"><b>Usa el botón «Aguante»:</b> ${TEND_PREP} s para soltar el móvil y colocarte, pita y empieza a contar. Luego <b>apunta los segundos</b> (y los kg extra si usas peso). Al llegar a ${TEND_MAX} s en todos, sube de variante o de peso.</span></div>
       <div class="warm-item"><span class="n">4</span><span class="wi-txt"><b>Dolor en el tendón</b> que sube al repetir: para y sigue el protocolo de molestia.</span></div>
     </div>`;
   card.querySelector(".card-head").onclick=()=>{ UI.collapsed[id]=!UI.collapsed[id]; saveJSON(LS_UI,UI); render(); };
@@ -4591,7 +4592,11 @@ function renderExercise(day,ex,num){
     const target = Math.min(TEND_MAX, Math.max(TEND_MIN, lastSecs ? lastSecs+5 : TEND_MIN));
     const bHold=document.createElement("button");
     bHold.className="btn btn-rest"; bHold.innerHTML=`⏱ Aguante ${target}s`;
-    bHold.onclick=()=>startRest(target, "Aguanta · respira", {name:active.name, t:"Isométrico", sub:"Objetivo "+target+" s · apunta los segundos al acabar"});
+    bHold.onclick=()=>{
+      // Cuenta atrás para soltar el móvil y colocarse; al pitar empieza el aguante
+      startRest(TEND_PREP, "Prepárate · colócate", {name:active.name, t:"Isométrico", sub:"Deja el móvil y colócate · al pitar, "+target+" s de aguante"});
+      restChain=()=>startRest(target, "Aguanta · respira", {name:active.name, t:"Isométrico", sub:"Objetivo "+target+" s · al pitar, suelta y apunta los segundos"});
+    };
     bRest.className="btn btn-hist"; bRest.innerHTML=`Descanso ${ex.rest}s`;
     bHist.style.display="none";   // el historial es de kilos; aquí la referencia es «Última vez»
     row.append(bHold,bRest,aVid,bHist);
@@ -4784,7 +4789,11 @@ function ensureAudio(){
 function saveRestState(){ saveJSON(LS_REST, {endAt:restEndAt, total:restTotal}); }
 function clearRestState(){ try{ localStorage.removeItem(LS_REST); }catch(e){} }
 
+/* Encadenado: lo que arranca al terminar la cuenta actual (cuenta atrás de preparación → aguante).
+   Cualquier inicio nuevo, «Saltar» o cierre lo anula. */
+let restChain=null;
 function startRest(seconds, title, ctx){
+  restChain=null;
   const tt=document.querySelector(".rest-box .ttl"); if(tt) tt.textContent = title || "Descanso";
   const rn=document.getElementById("restNext");
   if(rn){ rn.innerHTML = (ctx && ctx.name) ? `${ctx.slug?illuFigure(ctx.slug,"",ctx.note,true):""}<div><div class="rn-t">${esc(ctx.t)}</div><div class="rn-n">${esc(ctx.name)}</div><div class="rn-s">${esc(ctx.sub||"")}</div></div>` : ""; if(ctx && ctx.slug) illuMount(rn); }
@@ -4813,6 +4822,11 @@ function tickRest(){
     restDone=true;
     clearRestState();
     clearInterval(restTimer);
+    if(restChain){   // fin de la preparación: aviso corto y empieza el aguante
+      const next=restChain; restChain=null;
+      beep(); if(navigator.vibrate) navigator.vibrate(120);
+      next(); return;
+    }
     // Si estaba minimizado, vuelve a mostrarse para avisar del final
     restMini.classList.remove("show");
     restOverlay.classList.add("show");
@@ -4832,6 +4846,7 @@ function updateRestUI(){
   restBar.setAttribute("width", (120*pct).toFixed(1));
 }
 function closeRest(){
+  restChain=null;
   clearRestState();
   clearInterval(restTimer);
   clearTimeout(restCloseT);
@@ -5781,7 +5796,7 @@ if(UI.liveNow){
   Object.keys(UI.liveNow).forEach(k=>{ if(!k.startsWith(t+"|")){ delete UI.liveNow[k]; changed=true; } });
   if(changed) saveJSON(LS_UI, UI);
 }
-const APP_VERSION = "2026.12.20-1 · BIELA";
+const APP_VERSION = "2026.12.20-2 · BIELA";
 // Pide a iOS/Android que no borre los datos de la app por falta de espacio (si lo soporta)
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
 const verEl=document.getElementById("appVer"); if(verEl) verEl.textContent=APP_VERSION;
